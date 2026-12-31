@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#121212" />
+  <title>Fire Bot HC-05 Controller</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --surface-2: #2a2a2a;
+      --border: #383838;
+      --text: #f5f5f5;
+      --muted: #a0a0a0;
+      --accent: #ff6d00;
+      --green: #00c853;
+      --blue: #00b0ff;
+      --red: #e53935;
+      --amber: #ffb300;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+
+    body {
+      min-height: 100dvh;
+      padding: 14px 14px 24px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.18rem;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #2b2b2b;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #666;
+    }
+
+    .status-pill.connected {
+      background: #0d2e1a;
+      color: #69f0ae;
+    }
+    .status-pill.connected .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .status-pill.connecting {
+      background: #332700;
+      color: #ffd54f;
+    }
+    .status-pill.connecting .status-dot {
+      background: var(--amber);
+    }
+
+    .status-pill.error {
+      background: #3b1212;
+      color: #ff8a80;
+    }
+    .status-pill.error .status-dot {
+      background: var(--red);
+    }
+
+    .btn-connect {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: #000;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .btn-connect.connected {
+      background: var(--surface-2);
+      color: #ff8a80;
+      border: 1px solid #5c2828;
+    }
+
+    .btn-connect:active {
+      transform: scale(0.96);
+    }
+
+    .btn-connect:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Warning banner */
+    .banner {
+      display: none;
+      background: #3b1a14;
+      border: 1px solid #8a3426;
+      color: #ffb4a6;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+    .banner.show { display: block; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    /* Connection options */
+    .conn-opts {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .conn-opts label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .conn-opts select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+    }
+
+    /* Mode & Pump Controls */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action-btn {
+      padding: 13px 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
+    }
+
+    .action-btn small {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .action-btn:active { transform: scale(0.96); }
+
+    .btn-auto.is-active {
+      background: #0f3a20;
+      border-color: var(--green);
+      color: #69f0ae;
+    }
+    .btn-auto.is-active small { color: #a5d6a7; }
+
+    .btn-manual {
+      background: #381818;
+      border-color: #6b2929;
+      color: #ffab91;
+    }
+    .btn-manual.is-active {
+      border-color: #ff7043;
+    }
+
+    .btn-pump.is-active {
+      background: #0c3547;
+      border-color: var(--blue);
+      color: #80d8ff;
+      box-shadow: 0 0 12px rgba(0, 176, 255, 0.25);
+    }
+    .btn-pump.is-active small { color: #81d4fa; }
+
+    .btn-diag {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    /* Speed Slider */
+    .speed-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+
+    .speed-val {
+      font-weight: 700;
+      color: var(--amber);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 30px;
+      margin: 0;
+      accent-color: var(--accent);
+      touch-action: none;
+    }
+
+    .speed-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* D-Pad */
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .pad button {
+      height: 76px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: background 0.08s ease, transform 0.06s ease;
+    }
+
+    .pad button .arrow {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .pad button .sub {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+
+    .pad button.curve {
+      background: #232323;
+      color: #d0d0d0;
+    }
+
+    .pad button.active,
+    .pad button:active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+      transform: scale(0.96);
+    }
+
+    .pad button.active .sub,
+    .pad button:active .sub {
+      color: #261400;
+    }
+
+    .pad button.stop-btn {
+      background: var(--red);
+      border-color: #ff5252;
+      color: #fff;
+    }
+    .pad button.stop-btn .sub { color: #ffcdd2; }
+    .pad button.stop-btn.active,
+    .pad button.stop-btn:active {
+      background: #ff5252;
+      color: #fff;
+    }
+
+    /* State & Log */
+    .state-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .state-bar strong { color: var(--text); }
+
+    .log-box {
+      background: #0d0d0d;
+      border: 1px solid #2c2c2c;
+      border-radius: 10px;
+      padding: 8px 10px;
+      height: 92px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: #bdbdbd;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .log-tx { color: #ffb74d; }
+    .log-rx { color: #69f0ae; }
+    .log-err { color: #ff8a80; }
+    .log-sys { color: #90caf9; }
+
+    .hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.4;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>Fire Bot Controller</h1>
+        <div id="statusPill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="statusText">Disconnected</span>
+        </div>
+      </div>
+      <button id="connectBtn" class="btn-connect" type="button">Connect HC-05</button>
+    </header>
+
+    <div id="compatBanner" class="banner"></div>
+
+    <section class="card conn-opts">
+      <label>
+        Baud:
+        <select id="baudSelect">
+          <option value="9600" selected>9600 (Default)</option>
+          <option value="38400">38400</option>
+        </select>
+      </label>
+      <label title="Uncheck to only show Bluetooth SPP devices; check to include USB or mapped COM ports.">
+        <input id="allPortsChk" type="checkbox" />
+        Show all serial ports
+      </label>
+    </section>
+
+    <section class="card">
+      <div class="action-grid">
+        <button id="autoBtn" class="action-btn btn-auto" type="button">
+          AUTO PATROL
+          <small>Cmd: A (stops on drive)</small>
+        </button>
+        <button id="manualBtn" class="action-btn btn-manual is-active" type="button">
+          MANUAL / ALL STOP
+          <small>Cmd: M (motors + pump off)</small>
+        </button>
+        <button id="pumpBtn" class="action-btn btn-pump" type="button">
+          <span id="pumpLabel">PUMP: OFF</span>
+          <small id="pumpSub">Tap to send W (ON)</small>
+        </button>
+        <button id="diagBtn" class="action-btn btn-diag" type="button">
+          DIAG SNAPSHOT
+          <small>Cmd: D (Uno USB monitor)</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="speed-row">
+        <span>Motor Speed</span>
+        <span id="speedLabel" class="speed-val">Level 6 &middot; 190 / 255 ('6')</span>
+      </div>
+      <input id="speedSlider" type="range" min="0" max="10" step="1" value="6" />
+      <div class="speed-ticks">
+        <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span>
+        <span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>q</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="pad" id="dpad">
+        <button class="curve" data-cmd="G" type="button"><span class="arrow">↖</span><span class="sub">G</span></button>
+        <button data-cmd="F" type="button"><span class="arrow">▲</span><span class="sub">FWD · F</span></button>
+        <button class="curve" data-cmd="I" type="button"><span class="arrow">↗</span><span class="sub">I</span></button>
+
+        <button data-cmd="L" type="button"><span class="arrow">◄</span><span class="sub">LEFT · L</span></button>
+        <button class="stop-btn" data-cmd="S" type="button"><span class="arrow">■</span><span class="sub">STOP · S</span></button>
+        <button data-cmd="R" type="button"><span class="arrow">►</span><span class="sub">RIGHT · R</span></button>
+
+        <button class="curve" data-cmd="H" type="button"><span class="arrow">↙</span><span class="sub">H</span></button>
+        <button data-cmd="B" type="button"><span class="arrow">▼</span><span class="sub">REV · B</span></button>
+        <button class="curve" data-cmd="J" type="button"><span class="arrow">↘</span><span class="sub">J</span></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="state-bar">
+        <span>Mode: <strong id="modeState">MANUAL</strong></span>
+        <span>Last CMD: <strong id="lastCmd">—</strong></span>
+        <span style="cursor:pointer;text-decoration:underline;" id="clearLogBtn">Clear</span>
+      </div>
+      <div id="logBox" class="log-box" aria-live="polite"></div>
+    </section>
+
+    <div class="hint">
+      Turn Bluetooth ON and pair HC-05 (PIN 1234/0000) before opening Chrome.<br />
+      Desktop keys: Arrows drive &middot; Space stop &middot; P pump &middot; A auto &middot; M manual &middot; 0–9/Q speed
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
+
+      // Matches Arduino Uno sketch speed map exactly
+      const SPEED_MAP = [
+        { ch: '0', pwm: 0 },
+        { ch: '1', pwm: 110 },
+        { ch: '2', pwm: 125 },
+        { ch: '3', pwm: 140 },
+        { ch: '4', pwm: 155 },
+        { ch: '5', pwm: 175 },
+        { ch: '6', pwm: 190 }, // Default in sketch
+        { ch: '7', pwm: 205 },
+        { ch: '8', pwm: 220 },
+        { ch: '9', pwm: 240 },
+        { ch: 'q', pwm: 255 },
+      ];
+
+      // DOM refs
+      const statusPill = document.getElementById('statusPill');
+      const statusText = document.getElementById('statusText');
+      const connectBtn = document.getElementById('connectBtn');
+      const compatBanner = document.getElementById('compatBanner');
+      const baudSelect = document.getElementById('baudSelect');
+      const allPortsChk = document.getElementById('allPortsChk');
+      const autoBtn = document.getElementById('autoBtn');
+      const manualBtn = document.getElementById('manualBtn');
+      const pumpBtn = document.getElementById('pumpBtn');
+      const pumpLabel = document.getElementById('pumpLabel');
+      const pumpSub = document.getElementById('pumpSub');
+      const diagBtn = document.getElementById('diagBtn');
+      const speedSlider = document.getElementById('speedSlider');
+      const speedLabel = document.getElementById('speedLabel');
+      const modeState = document.getElementById('modeState');
+      const lastCmdEl = document.getElementById('lastCmd');
+      const logBox = document.getElementById('logBox');
+      const clearLogBtn = document.getElementById('clearLogBtn');
+      const dpadButtons = Array.from(document.querySelectorAll('#dpad button[data-cmd]'));
+
+      // Serial state
+      const encoder = new TextEncoder();
+      let port = null;
+      let writer = null;
+      let reader = null;
+      let readTask = null;
+      let keepReading = false;
+      let writeChain = Promise.resolve();
+      let rxBuffer = '';
+
+      // Robot state mirror
+      let isAuto = false;
+      let pumpOn = false;
+      let lastSentSpeedIdx = 6;
+      let speedTimer = null;
+
+      // Active pointer tracking for hold-to-drive D-pad
+      let heldPointerId = null;
+      let heldButton = null;
+      let activeKeyCode = null;
+
+      function vibrate(ms = 12) {
+        if (navigator.vibrate) navigator.vibrate(ms);
+      }
+
+      function logLine(msg, type = 'sys') {
+        const line = document.createElement('div');
+        line.className = 'log-' + type;
+        const ts = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+        line.textContent = `[${ts}] ${msg}`;
+        logBox.appendChild(line);
+        while (logBox.childNodes.length > 80) {
+          logBox.removeChild(logBox.firstChild);
+        }
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      function setBanner(msg) {
+        if (!msg) {
+          compatBanner.classList.remove('show');
+          compatBanner.textContent = '';
+          return;
+        }
+        compatBanner.textContent = msg;
+        compatBanner.classList.add('show');
+      }
+
+      function setStatus(state, label) {
+        statusPill.className = 'status-pill' + (state ? ' ' + state : '');
+        statusText.textContent = label;
+      }
+
+      function setModeUI(auto) {
+        isAuto = auto;
+        modeState.textContent = auto ? 'AUTO' : 'MANUAL';
+        autoBtn.classList.toggle('is-active', auto);
+        manualBtn.classList.toggle('is-active', !auto);
+      }
+
+      function setPumpUI(on) {
+        pumpOn = on;
+        pumpBtn.classList.toggle('is-active', on);
+        pumpLabel.textContent = on ? 'PUMP: ON' : 'PUMP: OFF';
+        pumpSub.textContent = on ? 'Tap to send w (OFF)' : 'Tap to send W (ON)';
+      }
+
+      function updateSpeedDisplay(idx) {
+        const item = SPEED_MAP[idx];
+        speedLabel.textContent = `Level ${idx} · ${item.pwm} / 255 ('${item.ch}')`;
+      }
+
+      function setConnectedUI(connected) {
+        connectBtn.disabled = false;
+        connectBtn.textContent = connected ? 'Disconnect' : 'Connect HC-05';
+        connectBtn.classList.toggle('connected', connected);
+        baudSelect.disabled = connected;
+        allPortsChk.disabled = connected;
+        setStatus(connected ? 'connected' : '', connected ? 'Connected' : 'Disconnected');
+      }
+
+      // Check Web Serial & secure context support
+      function checkCompatibility() {
+        if (!window.isSecureContext) {
+          setBanner('Web Serial requires HTTPS or localhost. Host this file on GitHub Pages / Netlify instead of opening it as file://.');
+          connectBtn.disabled = true;
+          return false;
+        }
+        if (!('serial' in navigator)) {
+          setBanner('Web Serial is not supported in this browser. Use Android Chrome (138+), Desktop Chrome/Edge, Opera, or Samsung Internet.');
+          connectBtn.disabled = true;
+          return false;
+        }
+        setBanner('');
+        return true;
+      }
+
+      async function sendChar(ch) {
+        lastCmdEl.textContent = ch;
+        if (!writer) {
+          logLine(`Not connected — ignored '${ch}'`, 'err');
+          return;
+        }
+        const payload = encoder.encode(ch);
+        logLine(`TX → ${ch}`, 'tx');
+        writeChain = writeChain
+          .then(async () => {
+            if (writer) await writer.write(payload);
+          })
+          .catch((err) => {
+            logLine(`Write error: ${err.message}`, 'err');
+          });
+        return writeChain;
+      }
+
+      // Helper matching the Arduino Uno sketch state transitions
+      function sendDriveCmd(ch) {
+        if (isAuto) setModeUI(false);
+        if (pumpOn) setPumpUI(false);
+        sendChar(ch);
+      }
+
+      async function readLoop(activePort) {
+        const decoder = new TextDecoder();
+        while (activePort.readable && keepReading) {
+          try {
+            reader = activePort.readable.getReader();
+            while (keepReading) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value) {
+                rxBuffer += decoder.decode(value, { stream: true });
+                const lines = rxBuffer.split(/\r?\n/);
+                rxBuffer = lines.pop();
+                for (const line of lines) {
+                  if (line.trim()) logLine(`RX ← ${line}`, 'rx');
+                }
+              }
+            }
+          } catch (err) {
+            if (keepReading) {
+              logLine(`Read error: ${err.message}`, 'err');
+            }
+            break;
+          } finally {
+            if (reader) {
+              try { reader.releaseLock(); } catch (_) {}
+              reader = null;
+            }
+          }
+        }
+      }
+
+      async function connect() {
+        if (!checkCompatibility()) return;
+        setStatus('connecting', 'Connecting…');
+        connectBtn.disabled = true;
+
+        try {
+          const options = allPortsChk.checked
+            ? {}
+            : {
+                allowedBluetoothServiceClassIds: [SPP_UUID],
+                filters: [{ bluetoothServiceClassId: SPP_UUID }],
+              };
+
+          const selected = await navigator.serial.requestPort(options);
+          const baudRate = Number(baudSelect.value) || 9600;
+          await selected.open({ baudRate });
+
+          port = selected;
+          writer = port.writable.getWriter();
+          keepReading = true;
+          rxBuffer = '';
+          readTask = readLoop(port);
+
+          setConnectedUI(true);
+          setModeUI(false);
+          setPumpUI(false);
+          logLine(`Connected @ ${baudRate} baud`, 'sys');
+
+          // Sync slider speed cleanly once connected
+          sendChar(SPEED_MAP[Number(speedSlider.value)].ch);
+        } catch (err) {
+          if (err.name === 'NotFoundError') {
+            setStatus('', 'Disconnected');
+            logLine('Device picker closed. If HC-05 was missing, verify Bluetooth is ON and force-stop/reopen Chrome.', 'sys');
+          } else {
+            setStatus('error', 'Connect failed');
+            logLine(`Error: ${err.message}`, 'err');
+          }
+          connectBtn.disabled = false;
+        }
+      }
+
+      async function disconnect(sendSafeStop = true) {
+        if (!port) return;
+        connectBtn.disabled = true;
+        releaseHeldPad(false);
+
+        if (sendSafeStop && writer) {
+          await sendChar('M');
+        }
+
+        keepReading = false;
+        if (reader) {
+          try { await reader.cancel(); } catch (_) {}
+        }
+        if (readTask) {
+          await readTask.catch(() => {});
+          readTask = null;
+        }
+        if (writer) {
+          const w = writer;
+          writer = null;
+          try { w.releaseLock(); } catch (_) {}
+        }
+        const p = port;
+        port = null;
+        try { await p.close(); } catch (_) {}
+
+        setConnectedUI(false);
+        setModeUI(false);
+        setPumpUI(false);
+        logLine('Disconnected', 'sys');
+      }
+
+      connectBtn.addEventListener('click', () => {
+        vibrate(15);
+        if (port) {
+          disconnect(true);
+        } else {
+          connect();
+        }
+      });
+
+      if ('serial' in navigator) {
+        navigator.serial.addEventListener('disconnect', (e) => {
+          if (port && e.target === port) {
+            logLine('HC-05 link dropped', 'err');
+            disconnect(false);
+          }
+        });
+      }
+
+      // Mode & Pump controls
+      autoBtn.addEventListener('click', () => {
+        vibrate(15);
+        releaseHeldPad(false);
+        setModeUI(true);
+        setPumpUI(false); // Arduino enterAutoMode() forces pump OFF
+        sendChar('A');
+      });
+
+      manualBtn.addEventListener('click', () => {
+        vibrate(25);
+        releaseHeldPad(false);
+        setModeUI(false);
+        setPumpUI(false);
+        sendChar('M');
+      });
+
+      pumpBtn.addEventListener('click', () => {
+        vibrate(20);
+        if (!pumpOn) {
+          // Sketch exits Auto mode (keeping pump ON) when 'W' arrives
+          if (isAuto) setModeUI(false);
+          setPumpUI(true);
+          sendChar('W');
+        } else {
+          setPumpUI(false);
+          sendChar('w');
+        }
+      });
+
+      diagBtn.addEventListener('click', () => {
+        vibrate(10);
+        sendChar('D');
+      });
+
+      clearLogBtn.addEventListener('click', () => {
+        logBox.innerHTML = '';
+      });
+
+      // Speed slider mapped to '0'..'9' and 'q'
+      function pushSpeed(force = false) {
+        const idx = Number(speedSlider.value);
+        if (!force && idx === lastSentSpeedIdx) return;
+        lastSentSpeedIdx = idx;
+        sendChar(SPEED_MAP[idx].ch);
+      }
+
+      speedSlider.addEventListener('input', () => {
+        updateSpeedDisplay(Number(speedSlider.value));
+        clearTimeout(speedTimer);
+        speedTimer = setTimeout(() => pushSpeed(false), 75);
+      });
+
+      speedSlider.addEventListener('change', () => {
+        clearTimeout(speedTimer);
+        updateSpeedDisplay(Number(speedSlider.value));
+        pushSpeed(true);
+      });
+
+      // Hold-to-drive D-pad using pointer capture so sliding off still stops cleanly
+      function releaseHeldPad(sendStop = true) {
+        if (heldButton) {
+          heldButton.classList.remove('active');
+          heldButton = null;
+        }
+        heldPointerId = null;
+        if (sendStop && writer) {
+          sendDriveCmd('S');
+        }
+      }
+
+      dpadButtons.forEach((btn) => {
+        const cmd = btn.dataset.cmd;
+
+        if (cmd === 'S') {
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            vibrate(20);
+            releaseHeldPad(false);
+            btn.classList.add('active');
+            sendDriveCmd('S');
+          });
+          const clearStop = () => btn.classList.remove('active');
+          btn.addEventListener('pointerup', clearStop);
+          btn.addEventListener('pointercancel', clearStop);
+          btn.addEventListener('pointerleave', clearStop);
+          return;
+        }
+
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          if (heldPointerId !== null) return;
+          vibrate(10);
+          heldPointerId = e.pointerId;
+          heldButton = btn;
+          btn.classList.add('active');
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          sendDriveCmd(cmd);
+        });
+
+        const endHold = (e) => {
+          if (e.pointerId !== heldPointerId) return;
+          releaseHeldPad(true);
+        };
+        btn.addEventListener('pointerup', endHold);
+        btn.addEventListener('pointercancel', endHold);
+        btn.addEventListener('lostpointercapture', endHold);
+      });
+
+      // Stop motors immediately if user leaves tab / locks screen / answers a call
+      window.addEventListener('blur', () => {
+        if (heldButton || activeKeyCode) {
+          activeKeyCode = null;
+          releaseHeldPad(true);
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && (heldButton || activeKeyCode)) {
+          activeKeyCode = null;
+          releaseHeldPad(true);
+        }
+      });
+
+      // Desktop keyboard shortcuts (avoids WASD colliding with W=Pump, A=Auto, S=Stop)
+      const KEY_DRIVE_MAP = {
+        ArrowUp: 'F',
+        ArrowDown: 'B',
+        ArrowLeft: 'L',
+        ArrowRight: 'R',
+      };
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+        if (KEY_DRIVE_MAP[e.code]) {
+          e.preventDefault();
+          const cmd = KEY_DRIVE_MAP[e.code];
+          activeKeyCode = e.code;
+          dpadButtons.forEach((b) => b.classList.toggle('active', b.dataset.cmd === cmd));
+          sendDriveCmd(cmd);
+          return;
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          activeKeyCode = null;
+          dpadButtons.forEach((b) => b.classList.remove('active'));
+          sendDriveCmd('S');
+          return;
+        }
+        const key = e.key.toLowerCase();
+        if (key === 'a') autoBtn.click();
+        else if (key === 'm') manualBtn.click();
+        else if (key === 'p') pumpBtn.click();
+        else if (key === 'd') diagBtn.click();
+        else if (key >= '0' && key <= '9') {
+          speedSlider.value = key;
+          updateSpeedDisplay(Number(key));
+          pushSpeed(true);
+        } else if (key === 'q') {
+          speedSlider.value = '10';
+          updateSpeedDisplay(10);
+          pushSpeed(true);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === activeKeyCode) {
+          activeKeyCode = null;
+          dpadButtons.forEach((b) => b.classList.remove('active'));
+          if (writer) sendDriveCmd('S');
+        }
+      });
+
+      // Init
+      updateSpeedDisplay(6);
+      checkCompatibility();
+      logLine('Ready. Tap "Connect HC-05" to pair with serial port.', 'sys');
+    })();
+  </script>
+</body>
+</html>
