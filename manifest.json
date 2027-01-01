@@ -1,0 +1,19 @@
+{
+    "name": "Firebot Controller",
+    "short_name": "Firebot",
+    "description": "Offline HC-05 Web Serial controller and 16x2 LCD mirror for the firefighting robot.",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#07111f",
+    "theme_color": "#07111f",
+    "icons": [
+      {
+        "src": "./icon.svg",
+        "sizes": "any",
+        "type": "image/svg+xml",
+        "purpose": "any maskable"
+      }
+    ]
+  }
